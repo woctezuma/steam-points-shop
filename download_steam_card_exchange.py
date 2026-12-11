@@ -8,13 +8,13 @@ import requests
 from utils import get_steamcardexchange_file_name
 
 
-def get_steamcardexchange_api_url():
+def get_steamcardexchange_api_url() -> str:
     url = "https://www.steamcardexchange.net/api/request.php"
 
     return url
 
 
-def get_steamcardexchange_api_params():
+def get_steamcardexchange_api_params() -> dict[str, str]:
     params = {
         "GetBoosterPrices": "",
     }
@@ -22,7 +22,9 @@ def get_steamcardexchange_api_params():
     return params
 
 
-def get_steamcardexchange_api_response(steamcardexchange_file_name=None):
+def get_steamcardexchange_api_response(
+    steamcardexchange_file_name: str | None = None,
+) -> dict | None:
     if steamcardexchange_file_name is None:
         steamcardexchange_file_name = get_steamcardexchange_file_name()
 
@@ -49,7 +51,13 @@ def get_steamcardexchange_api_response(steamcardexchange_file_name=None):
     return response
 
 
-def parse_steamcardexchange_api_response(response, verbose=False):
+def parse_steamcardexchange_api_response(
+    response: dict | None,
+    verbose: bool = False,
+) -> dict[str, dict]:
+    if response is None:
+        raise ValueError("Cannot parse an empty response from SteamCardExchange.")
+
     dico = {}
 
     if "data" in response:
@@ -68,10 +76,10 @@ def parse_steamcardexchange_api_response(response, verbose=False):
 
 
 def load_data_from_steam_card_exchange(
-    steamcardexchange_file_name=None,
-    force_download=False,
-    verbose=False,
-):
+    steamcardexchange_file_name: str | None = None,
+    force_download: bool = False,
+    verbose: bool = False,
+) -> dict[str, dict]:
     if steamcardexchange_file_name is None:
         steamcardexchange_file_name = get_steamcardexchange_file_name()
 

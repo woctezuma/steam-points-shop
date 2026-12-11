@@ -5,13 +5,15 @@ import requests
 from utils import get_steam_points_shop_file_name
 
 
-def get_steam_points_shop_api_url():
+def get_steam_points_shop_api_url() -> str:
     url = "https://api.steampowered.com/ILoyaltyRewardsService/GetEligibleApps/v1/"
 
     return url
 
 
-def get_steam_points_shop_api_response(steam_points_shop_file_name=None):
+def get_steam_points_shop_api_response(
+    steam_points_shop_file_name: str | None = None,
+) -> dict | None:
     if steam_points_shop_file_name is None:
         steam_points_shop_file_name = get_steam_points_shop_file_name()
 
@@ -35,7 +37,13 @@ def get_steam_points_shop_api_response(steam_points_shop_file_name=None):
     return response
 
 
-def parse_steam_points_shop_api_response(response, verbose=False):
+def parse_steam_points_shop_api_response(
+    response: dict | None,
+    verbose: bool = False,
+) -> dict[str, dict]:
+    if response is None:
+        raise ValueError("Cannot parse an empty response from Steam Points Shop.")
+
     dico = {}
 
     for app_info in response["response"]["apps"]:
@@ -51,10 +59,10 @@ def parse_steam_points_shop_api_response(response, verbose=False):
 
 
 def load_data_from_steam_points_shop(
-    steam_points_shop_file_name=None,
-    force_download=False,
-    verbose=False,
-):
+    steam_points_shop_file_name: str | None = None,
+    force_download: bool = False,
+    verbose: bool = False,
+) -> dict[str, dict]:
     if steam_points_shop_file_name is None:
         steam_points_shop_file_name = get_steam_points_shop_file_name()
 
