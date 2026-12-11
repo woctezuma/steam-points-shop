@@ -1,11 +1,16 @@
 # Objective: find games which appear on SteamCardExchange, but have been removed from Steam Points Shop.
 
+import argparse
+
 from download_steam_card_exchange import load_data_from_steam_card_exchange
 from download_steam_points_shop import load_data_from_steam_points_shop
 from utils import get_urls_for_markdown_display
 
 
-def find_app_ids_removed_from_steam_points_shop(force_download=False, verbose=False):
+def find_app_ids_removed_from_steam_points_shop(
+    force_download: bool = False,
+    verbose: bool = False,
+) -> list[str]:
     steam_card_exchange_dico = load_data_from_steam_card_exchange(
         force_download=force_download,
     )
@@ -38,7 +43,24 @@ def find_app_ids_removed_from_steam_points_shop(force_download=False, verbose=Fa
 
 
 if __name__ == "__main__":
+    parser = argparse.ArgumentParser(
+        description="Find games removed from the Steam Points Shop.",
+    )
+    parser.add_argument(
+        "--force-download",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help="Download fresh data instead of using the cached files (default: enabled).",
+    )
+    parser.add_argument(
+        "--verbose",
+        action=argparse.BooleanOptionalAction,
+        default=True,
+        help="Print the list of removed games (default: enabled).",
+    )
+    args = parser.parse_args()
+
     removed_app_ids = find_app_ids_removed_from_steam_points_shop(
-        force_download=True,
-        verbose=True,
+        force_download=args.force_download,
+        verbose=args.verbose,
     )
