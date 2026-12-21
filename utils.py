@@ -3,6 +3,8 @@
 
 from pathlib import Path
 
+HTTP_TIMEOUT_SECONDS = 30
+
 
 def get_data_folder() -> str:
     data_folder = "data/"

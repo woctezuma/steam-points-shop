@@ -1,8 +1,11 @@
+import io
 import json
 import tempfile
 import unittest
 from pathlib import Path
 from unittest.mock import Mock, patch
+
+import requests
 
 import download_steam_card_exchange
 import download_steam_points_shop
@@ -56,10 +59,11 @@ class TestDownloadSteamCardExchangeMethods(unittest.TestCase):
             with patch(
                 "download_steam_card_exchange.requests.get",
                 return_value=make_mock_response(STEAMCARDEXCHANGE_RESPONSE),
-            ):
+            ) as mock_get:
                 response = download_steam_card_exchange.get_steamcardexchange_api_response(
                     file_name,
                 )
+            assert mock_get.call_args.kwargs["timeout"] == 30
             assert response == STEAMCARDEXCHANGE_RESPONSE
             with open(file_name, encoding="utf-8") as f:
                 assert json.load(f) == STEAMCARDEXCHANGE_RESPONSE
@@ -71,11 +75,84 @@ class TestDownloadSteamCardExchangeMethods(unittest.TestCase):
                 "download_steam_card_exchange.requests.get",
                 return_value=make_mock_response(None, status_code=500),
             ):
-                response = download_steam_card_exchange.get_steamcardexchange_api_response(
-                    file_name,
-                )
-            assert response is None
+                with self.assertRaisesRegex(RuntimeError, "status code 500"):
+                    download_steam_card_exchange.get_steamcardexchange_api_response(
+                        file_name,
+                    )
             assert not Path(file_name).exists()
+
+    def test_get_steamcardexchange_api_response_timeout(self):
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            file_name = str(Path(tmp_dir) / "steam_card_exchange.json")
+            with patch(
+                "download_steam_card_exchange.requests.get",
+                side_effect=requests.Timeout("timed out"),
+            ):
+                with self.assertRaisesRegex(RuntimeError, "Download failed"):
+                    download_steam_card_exchange.get_steamcardexchange_api_response(
+                        file_name,
+                    )
+            assert not Path(file_name).exists()
+
+    def test_get_steamcardexchange_api_response_invalid_json(self):
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            file_name = str(Path(tmp_dir) / "steam_card_exchange.json")
+            mock_response = make_mock_response(None)
+            mock_response.json.side_effect = ValueError("invalid JSON")
+            with patch(
+                "download_steam_card_exchange.requests.get",
+                return_value=mock_response,
+            ):
+                with self.assertRaisesRegex(RuntimeError, "invalid JSON"):
+                    download_steam_card_exchange.get_steamcardexchange_api_response(
+                        file_name,
+                    )
+            assert not Path(file_name).exists()
+
+    def test_load_data_from_steam_card_exchange_force_download_failure(self):
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            file_name = str(Path(tmp_dir) / "steam_card_exchange.json")
+            with open(file_name, "w", encoding="utf-8") as f:
+                json.dump(STEAMCARDEXCHANGE_RESPONSE, f)
+            with patch(
+                "download_steam_card_exchange.requests.get",
+                return_value=make_mock_response(None, status_code=500),
+            ):
+                with self.assertRaisesRegex(RuntimeError, "status code 500"):
+                    download_steam_card_exchange.load_data_from_steam_card_exchange(
+                        steamcardexchange_file_name=file_name,
+                        force_download=True,
+                    )
+
+    def test_load_data_from_steam_card_exchange_allow_stale_cache(self):
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            file_name = str(Path(tmp_dir) / "steam_card_exchange.json")
+            with open(file_name, "w", encoding="utf-8") as f:
+                json.dump(STEAMCARDEXCHANGE_RESPONSE, f)
+            with patch(
+                "download_steam_card_exchange.requests.get",
+                return_value=make_mock_response(None, status_code=500),
+            ):
+                dico = download_steam_card_exchange.load_data_from_steam_card_exchange(
+                    steamcardexchange_file_name=file_name,
+                    force_download=True,
+                    allow_stale_cache=True,
+                )
+            assert len(dico) == 3
+
+    def test_load_data_from_steam_card_exchange_stale_cache_required(self):
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            file_name = str(Path(tmp_dir) / "steam_card_exchange.json")
+            with patch(
+                "download_steam_card_exchange.requests.get",
+                return_value=make_mock_response(None, status_code=500),
+            ):
+                with self.assertRaisesRegex(RuntimeError, "status code 500"):
+                    download_steam_card_exchange.load_data_from_steam_card_exchange(
+                        steamcardexchange_file_name=file_name,
+                        force_download=True,
+                        allow_stale_cache=True,
+                    )
 
     def test_parse_steamcardexchange_api_response(self):
         dico = download_steam_card_exchange.parse_steamcardexchange_api_response(
@@ -130,10 +207,11 @@ class TestDownloadSteamPointsShopMethods(unittest.TestCase):
             with patch(
                 "download_steam_points_shop.requests.get",
                 return_value=make_mock_response(STEAM_POINTS_SHOP_RESPONSE),
-            ):
+            ) as mock_get:
                 response = download_steam_points_shop.get_steam_points_shop_api_response(
                     file_name,
                 )
+            assert mock_get.call_args.kwargs["timeout"] == 30
             assert response == STEAM_POINTS_SHOP_RESPONSE
             with open(file_name, encoding="utf-8") as f:
                 assert json.load(f) == STEAM_POINTS_SHOP_RESPONSE
@@ -145,11 +223,84 @@ class TestDownloadSteamPointsShopMethods(unittest.TestCase):
                 "download_steam_points_shop.requests.get",
                 return_value=make_mock_response(None, status_code=500),
             ):
-                response = download_steam_points_shop.get_steam_points_shop_api_response(
-                    file_name,
-                )
-            assert response is None
+                with self.assertRaisesRegex(RuntimeError, "status code 500"):
+                    download_steam_points_shop.get_steam_points_shop_api_response(
+                        file_name,
+                    )
             assert not Path(file_name).exists()
+
+    def test_get_steam_points_shop_api_response_timeout(self):
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            file_name = str(Path(tmp_dir) / "steam_points_shop.json")
+            with patch(
+                "download_steam_points_shop.requests.get",
+                side_effect=requests.Timeout("timed out"),
+            ):
+                with self.assertRaisesRegex(RuntimeError, "Download failed"):
+                    download_steam_points_shop.get_steam_points_shop_api_response(
+                        file_name,
+                    )
+            assert not Path(file_name).exists()
+
+    def test_get_steam_points_shop_api_response_invalid_json(self):
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            file_name = str(Path(tmp_dir) / "steam_points_shop.json")
+            mock_response = make_mock_response(None)
+            mock_response.json.side_effect = ValueError("invalid JSON")
+            with patch(
+                "download_steam_points_shop.requests.get",
+                return_value=mock_response,
+            ):
+                with self.assertRaisesRegex(RuntimeError, "invalid JSON"):
+                    download_steam_points_shop.get_steam_points_shop_api_response(
+                        file_name,
+                    )
+            assert not Path(file_name).exists()
+
+    def test_load_data_from_steam_points_shop_force_download_failure(self):
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            file_name = str(Path(tmp_dir) / "steam_points_shop.json")
+            with open(file_name, "w", encoding="utf-8") as f:
+                json.dump(STEAM_POINTS_SHOP_RESPONSE, f)
+            with patch(
+                "download_steam_points_shop.requests.get",
+                return_value=make_mock_response(None, status_code=500),
+            ):
+                with self.assertRaisesRegex(RuntimeError, "status code 500"):
+                    download_steam_points_shop.load_data_from_steam_points_shop(
+                        steam_points_shop_file_name=file_name,
+                        force_download=True,
+                    )
+
+    def test_load_data_from_steam_points_shop_allow_stale_cache(self):
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            file_name = str(Path(tmp_dir) / "steam_points_shop.json")
+            with open(file_name, "w", encoding="utf-8") as f:
+                json.dump(STEAM_POINTS_SHOP_RESPONSE, f)
+            with patch(
+                "download_steam_points_shop.requests.get",
+                return_value=make_mock_response(None, status_code=500),
+            ):
+                dico = download_steam_points_shop.load_data_from_steam_points_shop(
+                    steam_points_shop_file_name=file_name,
+                    force_download=True,
+                    allow_stale_cache=True,
+                )
+            assert len(dico) == 2
+
+    def test_load_data_from_steam_points_shop_stale_cache_required(self):
+        with tempfile.TemporaryDirectory() as tmp_dir:
+            file_name = str(Path(tmp_dir) / "steam_points_shop.json")
+            with patch(
+                "download_steam_points_shop.requests.get",
+                return_value=make_mock_response(None, status_code=500),
+            ):
+                with self.assertRaisesRegex(RuntimeError, "status code 500"):
+                    download_steam_points_shop.load_data_from_steam_points_shop(
+                        steam_points_shop_file_name=file_name,
+                        force_download=True,
+                        allow_stale_cache=True,
+                    )
 
     def test_parse_steam_points_shop_api_response(self):
         dico = download_steam_points_shop.parse_steam_points_shop_api_response(
@@ -207,20 +358,29 @@ class TestFindMissingGamesMethods(unittest.TestCase):
             patch(
                 "find_missing_games.load_data_from_steam_card_exchange",
                 return_value=card_exchange_dico,
-            ),
+            ) as mock_card_exchange,
             patch(
                 "find_missing_games.load_data_from_steam_points_shop",
                 return_value=points_shop_dico,
-            ),
+            ) as mock_points_shop,
             patch("find_missing_games.steamspypi.load", return_value=STEAMSPY_DICO),
         ):
             missing_app_ids = (
                 find_missing_games.find_app_ids_missing_from_steam_card_exchange(
                     force_download=False,
                     verbose=True,
+                    allow_stale_cache=True,
                 )
             )
         assert missing_app_ids == ["730"]
+        mock_card_exchange.assert_called_once_with(
+            force_download=False,
+            allow_stale_cache=True,
+        )
+        mock_points_shop.assert_called_once_with(
+            force_download=False,
+            allow_stale_cache=True,
+        )
 
 
 class TestFindRemovedGamesMethods(unittest.TestCase):
@@ -238,19 +398,74 @@ class TestFindRemovedGamesMethods(unittest.TestCase):
             patch(
                 "find_removed_games.load_data_from_steam_card_exchange",
                 return_value=card_exchange_dico,
-            ),
+            ) as mock_card_exchange,
             patch(
                 "find_removed_games.load_data_from_steam_points_shop",
                 return_value=points_shop_dico,
-            ),
+            ) as mock_points_shop,
         ):
             removed_app_ids = (
                 find_removed_games.find_app_ids_removed_from_steam_points_shop(
                     force_download=False,
                     verbose=True,
+                    allow_stale_cache=True,
                 )
             )
         assert removed_app_ids == ["220"]
+        mock_card_exchange.assert_called_once_with(
+            force_download=False,
+            allow_stale_cache=True,
+        )
+        mock_points_shop.assert_called_once_with(
+            force_download=False,
+            allow_stale_cache=True,
+        )
+
+
+class TestCommandLineInterfaces(unittest.TestCase):
+    @patch("find_removed_games.find_app_ids_removed_from_steam_points_shop")
+    def test_removed_games_cli_success(self, mock_find):
+        mock_find.return_value = []
+
+        assert find_removed_games.main([]) == 0
+        mock_find.assert_called_once_with(
+            force_download=True,
+            verbose=True,
+            allow_stale_cache=False,
+        )
+
+    @patch("find_removed_games.find_app_ids_removed_from_steam_points_shop")
+    def test_removed_games_cli_download_failure(self, mock_find):
+        mock_find.side_effect = RuntimeError("download failed")
+
+        with patch("sys.stderr", new_callable=io.StringIO) as stderr:
+            assert find_removed_games.main([]) == 1
+
+        assert "download failed" in stderr.getvalue()
+
+    @patch("find_missing_games.find_app_ids_missing_from_steam_card_exchange")
+    def test_missing_games_cli_allow_stale_cache(self, mock_find):
+        mock_find.return_value = []
+
+        exit_code = find_missing_games.main(
+            ["--no-force-download", "--no-verbose", "--allow-stale-cache"],
+        )
+
+        assert exit_code == 0
+        mock_find.assert_called_once_with(
+            force_download=False,
+            verbose=False,
+            allow_stale_cache=True,
+        )
+
+    @patch("find_missing_games.find_app_ids_missing_from_steam_card_exchange")
+    def test_missing_games_cli_download_failure(self, mock_find):
+        mock_find.side_effect = RuntimeError("download failed")
+
+        with patch("sys.stderr", new_callable=io.StringIO) as stderr:
+            assert find_missing_games.main([]) == 1
+
+        assert "download failed" in stderr.getvalue()
 
 
 class TestUtilsMethods(unittest.TestCase):

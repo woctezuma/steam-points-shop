@@ -27,6 +27,9 @@ pip install -r requirements.txt
 
 ## Usage
 
+Both commands download fresh data by default. A failed download exits with an error instead of silently using cached data.
+Pass `--allow-stale-cache` to explicitly fall back to an existing cache after a failed refresh, or `--no-force-download` to use the cache without refreshing it.
+
 ### Removed Games
 
 To find games which appear on SteamCardExchange, but have been removed from Steam Points Shop, run:
